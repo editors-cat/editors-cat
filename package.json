@@ -33,6 +33,9 @@
       ],
       "category": "public.app-category.video",
       "files": [
+        "dist/**/*",
+        "!dist/**/*.map",
+        "package.json",
         "!node_modules/ffprobe-static/bin/win32/**",
         "!node_modules/ffprobe-static/bin/linux/**",
         "!node_modules/ffmpeg-static/ffmpeg.exe"
@@ -50,6 +53,9 @@
         }
       ],
       "files": [
+        "dist/**/*",
+        "!dist/**/*.map",
+        "package.json",
         "!node_modules/ffmpeg-static/ffmpeg",
         "!node_modules/ffprobe-static/bin/darwin/**",
         "!node_modules/ffprobe-static/bin/linux/**",
@@ -105,10 +111,16 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "electron": "^45.7.0",
-    "electron-builder": "^26.18.0",
+    "electron-builder": "^26.18.1",
     "esbuild": "^0.28.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "tar": "^8.1.10",
+    "semver@~7.7.0": "^7.8.6",
+    "minimatch@^9.0.0": "^11.0.19",
+    "minimatch@^10.0.0": "^11.0.19"
   }
 }
