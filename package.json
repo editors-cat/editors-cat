@@ -1,0 +1,114 @@
+{
+  "name": "editors-cat",
+  "productName": "Editor's Cat",
+  "version": "0.1.0",
+  "description": "Editor's Cat — the open-source community video editor, by editors for editors",
+  "license": "GPL-3.0-only",
+  "main": "dist/main.js",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && electron .",
+    "start": "electron .",
+    "typecheck": "tsc --noEmit",
+    "dist:mac": "node build.mjs && node scripts/fetch-mac-ffmpeg.mjs && electron-builder --mac",
+    "dist:win": "node build.mjs && node scripts/fetch-win-ffmpeg.mjs && electron-builder --win",
+    "pack": "node build.mjs && electron-builder --dir"
+  },
+  "build": {
+    "appId": "sk.editorscat.app",
+    "productName": "Editor's Cat",
+    "files": [
+      "dist/**/*",
+      "!dist/**/*.map",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/ffprobe-static/**"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.video",
+      "files": [
+        "!node_modules/ffprobe-static/bin/win32/**",
+        "!node_modules/ffprobe-static/bin/linux/**",
+        "!node_modules/ffmpeg-static/ffmpeg.exe"
+      ],
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "files": [
+        "!node_modules/ffmpeg-static/ffmpeg",
+        "!node_modules/ffprobe-static/bin/darwin/**",
+        "!node_modules/ffprobe-static/bin/linux/**",
+        "!node_modules/ffprobe-static/bin/win32/ia32/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "createDesktopShortcut": true,
+      "shortcutName": "Editor's Cat",
+      "artifactName": "Editors-Cat-Setup-${version}-${arch}.${ext}"
+    },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "artifactName": "Editors-Cat-${version}-${arch}.${ext}",
+    "dmg": {
+      "title": "Editor's Cat ${version}",
+      "background": "build/background.tiff",
+      "iconSize": 96,
+      "contents": [
+        {
+          "x": 165,
+          "y": 230,
+          "type": "file"
+        },
+        {
+          "x": 495,
+          "y": 230,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "extraResources": [
+      {
+        "from": "licenses",
+        "to": "licenses"
+      }
+    ]
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data: blob:; media-src 'self' app: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Editor's Cat</title>
+  <style>
+    /* splash: painted before the app's JS runs; main.tsx fades it out once the editor is up */
+    #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; background: #0f1012; color: #e8e9eb; font: 13px/1.3 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      -webkit-app-region: drag; user-select: none; transition: opacity .35s ease; animation: sp-in .4s ease both; }
+    #splash.done { opacity: 0; pointer-events: none; }
+    .sp-stage { position: relative; width: 176px; height: 52px; overflow: hidden;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+    .sp-cat { position: absolute; left: 64px; bottom: 11px; width: 48px; height: 28px; }
+    .sp-cat svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: sp-step .56s steps(1) infinite; }
+    .sp-cat svg:nth-child(2) { animation-delay: -.42s; }
+    .sp-cat svg:nth-child(3) { animation-delay: -.28s; }
+    .sp-cat svg:nth-child(4) { animation-delay: -.14s; }
+    /* V1 clips under its paws, sliding back 6 px per frame (= the feet's 3 sprite px at 2×) */
+    .sp-track { position: absolute; left: 0; right: 0; bottom: 3px; height: 8px; border-radius: 2px;
+      background: repeating-linear-gradient(90deg, #2b3a66 0 38px, #3a4c84 38px 56px, transparent 56px 60px);
+      animation: sp-ground 1.4s steps(10) infinite; }
+    .sp-head { position: absolute; left: 132px; top: 4px; bottom: 0; width: 1px; background: #ff6b6b; }
+    .sp-head::before { content: ''; position: absolute; left: -3px; top: 0; border: 3.5px solid transparent; border-top: 5px solid #ff6b6b; }
+    .sp-name { font-weight: 600; letter-spacing: .06em; color: #c9cbd1; }
+    .sp-quip { position: relative; height: 16px; width: 280px; margin-top: -10px; color: #5c5f66; font-size: 11.5px; text-align: center; }
+    .sp-quip span { position: absolute; inset: 0; opacity: 0; animation: sp-quip 7.5s infinite; }
+    .sp-quip span:nth-child(2) { animation-delay: 2.5s; }
+    .sp-quip span:nth-child(3) { animation-delay: 5s; }
+    @keyframes sp-step { 0% { opacity: 1; } 25%, 100% { opacity: 0; } }
+    @keyframes sp-ground { to { background-position-x: -60px; } }
+    @keyframes sp-quip { 0% { opacity: 0; } 5%, 30% { opacity: 1; } 35%, 100% { opacity: 0; } }
+    @keyframes sp-in { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .sp-track, .sp-cat svg, .sp-quip span { animation: none; } .sp-cat svg:first-child, .sp-quip span:first-child { opacity: 1; } }
+  </style>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="splash">
+    <div class="sp-stage"><div class="sp-track"></div><div class="sp-cat"><!--SPLASH-CAT--></div><div class="sp-head"></div></div>
+    <div class="sp-name">Editor's Cat</div>
+    <div class="sp-quip"><span>Warming up the timeline…</span><span>Finding the cat's good side…</span><span>Rendering in Rec. 709, obviously…</span></div>
+  </div>
+  <div id="root"></div>
+  <script src="boot.js"></script>
+</body>
+</html>
