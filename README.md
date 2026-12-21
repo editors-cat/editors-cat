@@ -197,9 +197,7 @@ npm run dist:mac   # .dmg, on a Mac
 npm run dist:win   # .exe installer, on Windows
 ```
 
-`npm install` downloads the FFmpeg binary for the system you're on, so build the Windows installer on Windows,
-or use the GitHub Actions workflow in `.github/workflows/build.yml`. It runs by hand or on a `v*` tag and
-builds both.
+`npm install` downloads the FFmpeg binary for the system you're on, so build each installer on its own system.
 
 Under the hood it's Electron, React and TypeScript. The preview is composed live on a canvas from the original
 files, and FFmpeg does the export.
