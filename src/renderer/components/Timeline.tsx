@@ -10,6 +10,7 @@ import { dragMedia, setTrackZone, type MPt, type TrackZone } from '../lib/mdrag'
 import { seekTimeline, timelineMarkers, TL } from '../lib/markers';
 import type { Marker } from '../../shared/types';
 import { Icon } from './Icon';
+import { findMedia, findMediaInFolder, selMediaIds } from '../lib/offline';
 
 const HEAD = 110;
 const LANE_H = 26;
@@ -139,6 +140,7 @@ export function Timeline() {
   const zoom = useStore((s) => s.zoom);
   const multi = useStore((s) => s.multi);
   const tlTool = useStore((s) => s.tlTool);
+  const offline = useStore((s) => s.offline);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const cutLineRef = useRef<HTMLDivElement>(null);
@@ -1127,7 +1129,7 @@ export function Timeline() {
     return (
       <div
         key={o.id}
-        className={`item ${kind} ${o.type === 'grain' ? 'grain' : ''} ${isSel(o.id) ? 'sel' : ''}`}
+        className={`item ${kind} ${o.type === 'grain' ? 'grain' : ''} ${o.type === 'image' && offline[o.mediaId] ? 'offline' : ''} ${isSel(o.id) ? 'sel' : ''}`}
         data-sid={o.id}
         data-sk="overlay"
         style={{ left: HEAD + o.start * zoom, width: Math.max(4, o.duration * zoom), top: 3 + lane * LANE_H, height: LANE_H - 4 }}
@@ -1138,6 +1140,7 @@ export function Timeline() {
         <FadeRamps fadeIn={o.fadeIn} fadeOut={o.fadeOut} zoom={zoom} />
         <div className="edge l" onPointerDown={(e) => itemDown(e, 'overlay', o.id, () => startDrag(e, { kind: 'trim', id: o.id, list: 'overlays', edge: 'l', x0: e.clientX, start0: o.start, dur0: o.duration, in0: 0, max: 1e6 }))} />
         <span className="item-label">
+          {o.type === 'image' && offline[o.mediaId] ? <span className="off-tag">Offline</span> : null}
           {o.type === 'text' ? o.text.split('\n')[0] : o.type === 'image' ? media?.name : o.type === 'grain' ? `Film grain · ${Math.round(o.amount * 100)}%` : `${o.mode === 'pixelate' ? 'Pixelate' : 'Blur'} · ${o.shapes.length} shape${o.shapes.length === 1 ? '' : 's'}${o.track ? ' · tracked' : ''}`}
         </span>
         <div className="edge r" onPointerDown={(e) => itemDown(e, 'overlay', o.id, () => startDrag(e, { kind: 'trim', id: o.id, list: 'overlays', edge: 'r', x0: e.clientX, start0: o.start, dur0: o.duration, in0: 0, max: 1e6 }))} />
@@ -1506,7 +1509,7 @@ export function Timeline() {
                 return (
                   <div
                     key={a.id}
-                    className={`item audio ${a.link ? 'linked' : ''} ${isSel(a.id) ? 'sel' : ''} ${a.muted ? 'muted' : ''} ${isTrackOff(project, audioTrackKey(lane)) ? 'lane-off' : ''}`}
+                    className={`item audio ${a.link ? 'linked' : ''} ${offline[a.mediaId] ? 'offline' : ''} ${isSel(a.id) ? 'sel' : ''} ${a.muted ? 'muted' : ''} ${isTrackOff(project, audioTrackKey(lane)) ? 'lane-off' : ''}`}
                     data-sid={a.id}
                     data-sk="audio"
                     style={{ left: HEAD + a.start * zoom + shift, width: Math.max(4, a.duration * zoom), top: 3 + lane * AUDIO_LANE_H, height: AUDIO_LANE_H - 4 }}
@@ -1522,6 +1525,7 @@ export function Timeline() {
                     {!a.link && <ClipMarks markers={m?.markers} owner={a.mediaId} a={a.in} b={a.in + a.duration} start={a.start} zoom={zoom} />}
                     <div className="edge l" onPointerDown={(e) => audioDown(e, a, 'l')} />
                     <span className="item-label">
+                      {offline[a.mediaId] && !a.link ? <span className="off-tag">Offline</span> : null}
                       {m?.channels ? <span className={`ch-badge ${m.channels >= 2 ? 'st' : 'mono'}`} title={chanTitle(m.channels, a.chan)}>{chanBadge(m.channels, a.chan)}</span> : null}
                       {a.link && <Icon name="link" size={11} />}{a.muted ? '🔇 ' : ''}{m?.name}{a.volume !== 1 && !a.muted ? ` · ${Math.round(a.volume * 100)}%` : ''}
                     </span>
@@ -1682,10 +1686,15 @@ function EdgeMenu({ menu, project, onClose }: { menu: { x: number; y: number; ta
     setEdgeFade(t, how, d);
     onClose();
   };
+  // offline media under the click (and in the selection): find where the files went
+  const offline = useStore((s) => s.offline);
+  const ownMedia = (t.kind === 'clip' ? project.clips : t.kind === 'vclip' ? project.vclips ?? [] : t.kind === 'audio' ? project.audio : project.overlays)
+    .find((x: { id: string }) => x.id === t.id) as { mediaId?: string } | undefined;
+  const offIds = [...new Set([ownMedia?.mediaId, ...selMediaIds()])].filter((id): id is string => !!id && !!offline[id]);
   const isMain = t.kind === 'clip';
   const fadeLabel = isMain ? (t.edge === 'in' ? 'Fade from black' : 'Fade to black') : t.edge === 'in' ? 'Fade in' : 'Fade out';
   const left = Math.min(menu.x, window.innerWidth - 250);
-  const top = Math.min(menu.y, window.innerHeight - (menu.dissolve ? 230 : 150));
+  const top = Math.min(menu.y, window.innerHeight - (menu.dissolve ? 230 : 150) - (offIds.length ? 100 : 0));
   const row = (how: 'fade' | 'dissolve', cur: number) => (
     <div className="em-durs">
       {DURS.map((d) => (
@@ -1695,6 +1704,13 @@ function EdgeMenu({ menu, project, onClose }: { menu: { x: number; y: number; ta
   );
   return (
     <div className="edge-menu" ref={ref} style={{ left, top }} onContextMenu={(e) => e.preventDefault()}>
+      {offIds.length > 0 && (
+        <div className="em-relink">
+          <div className="em-head off">{offIds.length === 1 ? 'Media offline' : `${offIds.length} files offline`}</div>
+          <button onClick={() => { onClose(); findMedia(offIds); }} title="Show where one file is now; the others are looked for next to it"><Icon name="folderopen" size={13} /> Find media…</button>
+          <button onClick={() => { onClose(); findMediaInFolder(offIds); }} title="Pick one or more folders (drives, cards, a NAS): every offline file is looked for inside them"><Icon name="folder" size={13} /> Search folders…</button>
+        </div>
+      )}
       <div className="em-head">{t.edge === 'in' ? 'Clip start' : 'Clip end'}</div>
       {menu.dissolve && (
         <>
@@ -1792,12 +1808,13 @@ function LayerView({ v, project, zoom, trim, selected, sync, lift, onDown, onEdg
   onDown: (e: React.PointerEvent) => void; onEdge: (e: React.PointerEvent, edge: 'l' | 'r') => void; onMenu: (e: React.MouseEvent) => void;
 }) {
   const m = project.media.find((x) => x.id === v.mediaId);
+  const off = useStore((s) => !!s.offline[v.mediaId]);
   const w = Math.max(4, v.duration * zoom);
   return (
-    <div className={`item clip layer ${selected ? 'sel' : ''} ${lift !== null ? 'dragging' : ''}`} data-sid={v.id} data-sk="vclip" style={{ left: HEAD + v.start * zoom, width: w, top: 3, height: LAYER_H, transform: lift ? `translateY(${lift}px)` : undefined }} onPointerDown={onDown} onContextMenu={onMenu}>
+    <div className={`item clip layer ${off ? 'offline' : ''} ${selected ? 'sel' : ''} ${lift !== null ? 'dragging' : ''}`} data-sid={v.id} data-sk="vclip" style={{ left: HEAD + v.start * zoom, width: w, top: 3, height: LAYER_H, transform: lift ? `translateY(${lift}px)` : undefined }} onPointerDown={onDown} onContextMenu={onMenu}>
       <div className="tiles">{tilesFor(m, v.in, w, zoom, LAYER_H)}</div>
       <ClipMarks markers={m?.markers} owner={v.mediaId} a={v.in} b={v.in + v.duration} start={v.start} zoom={zoom} />
-      <span className="item-label clip-label">{v.detached ? <Icon name="link" size={11} /> : v.muted ? '🔇 ' : ''}{m?.name}</span>
+      <span className="item-label clip-label">{off ? <span className="off-tag" title="The file is not where it was. Right-click → Find media…">Offline</span> : null}{v.detached ? <Icon name="link" size={11} /> : v.muted ? '🔇 ' : ''}{m?.name}</span>
       {sync ? <SyncBadge n={-sync} /> : null}
       <div className={`edge l ${trim?.edge === 'l' ? `active ${trim.mode}` : ''}`} onPointerDown={(e) => onEdge(e, 'l')} title="Ripple trim: the clips after it on this track move along" />
       <div className={`edge r ${trim?.edge === 'r' ? `active ${trim.mode}` : ''}`} onPointerDown={(e) => onEdge(e, 'r')} title="Ripple trim: the clips after it on this track move along" />
@@ -1861,12 +1878,13 @@ function ClipView({ clip, at, project, left, zoom, selected, sync, dragging, lif
   onDown: (e: React.PointerEvent) => void; onEdge: (e: React.PointerEvent, edge: 'l' | 'r') => void; onMenu: (e: React.MouseEvent) => void;
 }) {
   const m = project.media.find((x) => x.id === clip.mediaId);
+  const off = useStore((s) => !!s.offline[clip.mediaId]);
   const w = Math.max(4, clipDur(clip) * zoom);
   return (
-    <div className={`item clip ${selected ? 'sel' : ''} ${dragging ? 'dragging' : ''}`} data-sid={clip.id} data-sk="clip" style={{ left, width: w, top: 3, height: VIDEO_H, transform: lift ? `translateY(${lift}px)` : undefined }} onPointerDown={onDown} onContextMenu={onMenu}>
+    <div className={`item clip ${off ? 'offline' : ''} ${selected ? 'sel' : ''} ${dragging ? 'dragging' : ''}`} data-sid={clip.id} data-sk="clip" style={{ left, width: w, top: 3, height: VIDEO_H, transform: lift ? `translateY(${lift}px)` : undefined }} onPointerDown={onDown} onContextMenu={onMenu}>
       <div className="tiles">{tilesFor(m, clip.in, w, zoom, VIDEO_H)}</div>
       <ClipMarks markers={m?.markers} owner={clip.mediaId} a={clip.in} b={clip.out} start={at} zoom={zoom} />
-      <span className="item-label clip-label" style={xfade > 0 ? { marginLeft: xfade * zoom + 4 } : undefined}>{clip.detached ? <Icon name="link" size={11} /> : clip.muted ? '🔇 ' : ''}{m?.name}</span>
+      <span className="item-label clip-label" style={xfade > 0 ? { marginLeft: xfade * zoom + 4 } : undefined}>{off ? <span className="off-tag" title="The file is not where it was. Right-click → Find media…">Offline</span> : null}{clip.detached ? <Icon name="link" size={11} /> : clip.muted ? '🔇 ' : ''}{m?.name}</span>
       {sync ? <SyncBadge n={-sync} /> : null}
       <div className={`edge l ${trim?.edge === 'l' ? `active ${trim.mode}` : ''}`} onPointerDown={(e) => onEdge(e, 'l')} title="Ripple trim: the clips after it move along" />
       <div className={`edge r ${trim?.edge === 'r' ? `active ${trim.mode}` : ''}`} onPointerDown={(e) => onEdge(e, 'r')} title="Ripple trim: the clips after it move along" />

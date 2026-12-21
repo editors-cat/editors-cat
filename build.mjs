@@ -23,6 +23,7 @@ const frames = ['walk1', 'walk2', 'walk3', 'walk4'].map((p) => catSvg(p)).join('
 writeFileSync('dist/boot.js', "requestAnimationFrame(()=>setTimeout(()=>{const s=document.createElement('script');s.src='renderer.js';document.body.appendChild(s)},0));\n");
 writeFileSync('dist/index.html', readFileSync('src/renderer/index.html', 'utf8').replace('<!--SPLASH-CAT-->', frames));
 cpSync('src/renderer/styles.css', 'dist/styles.css');
+cpSync('src/renderer/assets', 'dist/assets', { recursive: true });
 
 if (watch) {
   for (const c of configs) (await esbuild.context(c)).watch();

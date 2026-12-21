@@ -26,7 +26,8 @@ It runs on your machine and saves to your drive. There's no account and no cloud
 calls unless you click *Check for updates*. It was built by people who edit for a living, so it knows what the
 job is actually like: the client over your shoulder, the mixer who wants handles, the hours nobody believes.
 
-> **Beta.** The Mac build is in testing with the first 1,000 beta testers. Windows is coming once it has been
+> **Public beta.** Version 0.1 for Mac (Apple Silicon) is out for everyone:
+> [download it here](https://github.com/editors-cat/editors-cat/releases/latest). Windows is coming once it has been
 > tested properly. Found a bug? [Tell us](https://github.com/editors-cat/editors-cat/issues/new?labels=bug).
 
 ## Contents
@@ -206,13 +207,20 @@ files, and FFmpeg does the export.
 ## Contributing
 
 Bug reports, fixes, translations and stubborn opinions about trim behaviour are all welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md). Code contributions need the [Contributor Licence Agreement](CLA.md): you
-keep your copyright, the code stays open under the GPL, and it may also ship in a future Editor's Cat Pro.
+[CONTRIBUTING.md](CONTRIBUTING.md). There's no contributor agreement: code comes in under the GPL, you keep
+your copyright, and a `Signed-off-by` line on each commit ([DCO](https://developercertificate.org/)) is all
+the paperwork.
 
-**Pro and Fund the Cut.** A paid Pro edition is planned, and the community decides what goes into it. Everyone
-gets three free votes on the ballot at [editorscat.com](https://editorscat.com/#ballot). Supporters can back
-the work on Ko-fi through supporter tiers, which are not a software subscription. The app is the same for
-everyone either way.
+## Supporting Editor's Cat
+
+There's one Editor's Cat, open source and the same for everyone. No Pro edition, no paid tier of the app.
+It runs on support: chip in once or become a monthly supporter on [Ko-fi](https://ko-fi.com/editorscat).
+Support is not a software subscription. The money goes into making the app better: Apple signing and
+notarisation so it installs without warnings, a signed Windows build, test machines, and the time to build
+what editors vote for.
+
+**Fund the Cut.** What gets built next is decided by editors. Everyone gets three free votes on the ballot at
+[editorscat.com](https://editorscat.com/#ballot), funded or not.
 
 ## Licence
 

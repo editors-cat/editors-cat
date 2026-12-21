@@ -3,7 +3,8 @@ export const GITHUB_REPO = 'editors-cat/editors-cat'; // owner/name: releases ar
 export const SITE = 'https://editorscat.com';
 export const LINKS = {
   site: SITE,
-  donate: `${SITE}/#fund`,
+  donate: `${SITE}/donate`, // the site redirects these, so the targets can change without a new build
+  donateMonthly: `${SITE}/donate/monthly`,
   github: `https://github.com/${GITHUB_REPO}`,
   community: `https://github.com/${GITHUB_REPO}/discussions`,
   support: `https://github.com/${GITHUB_REPO}/issues`,

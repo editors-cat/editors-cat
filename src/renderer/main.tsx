@@ -1,3 +1,4 @@
+import * as offline from './lib/offline';
 import { applySkin } from './lib/skins';
 import { createRoot } from 'react-dom/client';
 import { App } from './components/App';
@@ -12,7 +13,7 @@ import { watchProxies } from './lib/proxies';
 import * as report from './lib/report';
 
 // handle for debugging from DevTools (and automated tests)
-(window as unknown as { __mini: unknown }).__mini = { store, actions, timeline, exporter, engine, tracker, autosave, report };
+(window as unknown as { __mini: unknown }).__mini = { store, actions, timeline, exporter, engine, tracker, autosave, report, offline };
 
 applySkin();
 tracker.startTracker();

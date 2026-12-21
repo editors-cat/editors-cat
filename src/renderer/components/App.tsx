@@ -1,3 +1,4 @@
+import { watchOffline } from '../lib/offline';
 import { useEffect, useState } from 'react';
 import { addMarkerAtPlayhead, addMarkerAtSource, stepMarker, stepTimelineMarker } from '../lib/markers';
 import { addBlur, addText, closeProject, confirmUnsaved, copySelection, pasteBoard, deleteSelection, duplicateSelection, importDialog, importPaths, importSubtitles, newProject, openProject, saveProject, selectAll, setMark, split } from '../lib/actions';
@@ -71,6 +72,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    watchOffline();
     const offs = [
       api.on('menu', runCommand),
       api.on('dev:import', (paths: string[]) => importPaths(paths)),

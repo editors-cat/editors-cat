@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { addImageOverlay, deleteMedia, importDialog } from '../lib/actions';
-import { getState, mediaUrl, playhead, setState, update, useStore } from '../lib/store';
+import { api, getState, mediaUrl, playhead, setState, update, useStore } from '../lib/store';
 import { fmtDur } from '../lib/timeline';
 import { openSource, srcRange } from '../lib/source';
 import { armMediaDrag, useFolderOver } from '../lib/mdrag';
 import type { MediaInfo } from '../../shared/types';
 import { Icon } from './Icon';
+import { findMedia, findMediaInFolder } from '../lib/offline';
 import { FakeCutMenu } from './Settings';
 import { deleteTimeline, duplicateTimeline, newTimeline, openTimeline, renameTimeline, timelineDuration, timelinesOf } from '../lib/timelines';
 import type { TimelineEntry } from '../../shared/types';
@@ -144,6 +145,7 @@ function BinItem({ m, progress, selected, list }: { m: MediaInfo; progress?: num
   const marks = useStore((s) => s.srcMarks[m.id]);
   const range = marks && m.duration ? srcRange(m.id) : null;
   const open = useStore((s) => s.source === m.id);
+  const off = useStore((s) => !!s.offline[m.id]);
   // hover-scrub: fraction 0..1 of the clip under the cursor (null = not hovering)
   const [hover, setHover] = useState<number | null>(null);
   const n = m.thumbCount || 1;
@@ -171,17 +173,27 @@ function BinItem({ m, progress, selected, list }: { m: MediaInfo; progress?: num
       });
     },
     onDoubleClick: () => (m.kind === 'image' ? addImage(m) : openSource(m.id)),
-    title: `${details(m)}\n${m.kind === 'image' ? 'Double-click to add' : 'Double-click to open in the monitor and mark In/Out'}`,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!getState().binSel.includes(m.id)) setState({ binSel: [m.id], focus: 'bin' });
+      openBinMenu({ x: e.clientX, y: e.clientY });
+    },
+    title: off
+      ? `Media offline: ${m.path}\nRight-click → Find media…`
+      : `${details(m)}\n${m.kind === 'image' ? 'Double-click to add' : 'Double-click to open in the monitor and mark In/Out'}`,
   };
   const icon = <Icon name={m.kind === 'audio' ? 'music' : m.kind === 'image' ? 'image' : 'film'} size={list ? 13 : 22} />;
 
   if (list)
     return (
-      <div className={`bin-row ${selected ? 'sel' : ''} ${open ? 'open' : ''}`} {...handlers}>
+      <div className={`bin-row ${off ? 'offline' : ''} ${selected ? 'sel' : ''} ${open ? 'open' : ''}`} {...handlers}>
         <div className="row-thumb">{poster ? <img className="bin-poster" src={mediaUrl(poster)} alt="" draggable={false} onError={() => setBroken(m.posterPath ?? null)} /> : m.thumbs ? <div className="bin-thumb-img" style={spriteStyle(m, Math.floor(n / 3))} /> : icon}</div>
         <span className="row-name">{m.name}</span>
         <span className="row-dur">{m.kind === 'image' ? '—' : fmtDur(range ? range.out - range.in : m.duration)}</span>
-        {m.proxyState === 'building'
+        {off
+          ? <span className="row-codec off-tag">Offline</span>
+          : m.proxyState === 'building'
           ? <span className="row-codec row-proxy" title={`Proxy ${Math.round((progress || 0) * 100)}%: a light preview copy for smooth playback. Export always uses the original.`}>
               proxy<i className="row-proxy-bar" style={{ width: Math.round((progress || 0) * 30) }} />
             </span>
@@ -191,7 +203,7 @@ function BinItem({ m, progress, selected, list }: { m: MediaInfo; progress?: num
     );
 
   return (
-    <div className={`bin-item ${selected ? 'sel' : ''} ${open ? 'open' : ''} ${m.fav ? 'is-fav' : ''}`} {...handlers}>
+    <div className={`bin-item ${off ? 'offline' : ''} ${selected ? 'sel' : ''} ${open ? 'open' : ''} ${m.fav ? 'is-fav' : ''}`} {...handlers}>
       <div
         className={`bin-thumb ${scrubbable ? 'scrub' : ''}`}
         onMouseMove={(e) => {
@@ -215,6 +227,7 @@ function BinItem({ m, progress, selected, list }: { m: MediaInfo; progress?: num
         {range && <div className="bin-range" style={{ left: `${(range.in / m.duration) * 100}%`, width: `${((range.out - range.in) / m.duration) * 100}%` }} title="Marked part — only this goes to the timeline" />}
         {/* length shows on hover only (position / length while scrubbing) */}
         {m.kind !== 'image' && <span className="dur">{hover !== null ? `${fmtDur(hover * m.duration)} / ${fmtDur(m.duration)}` : fmtDur(range ? range.out - range.in : m.duration)}</span>}
+        {off && <span className="off-badge">Offline</span>}
         {m.proxyState === 'building' && <span className="proxy" title="Making a light preview copy for smooth playback. Export always uses the original."><b>proxy</b> {Math.round((progress || 0) * 100)}%</span>}
         <FavMark m={m} />
       </div>
@@ -241,6 +254,7 @@ function sortMedia(list: MediaInfo[], k: SortKey, desc: boolean) {
 
 export function MediaBin() {
   const allMedia = useStore((s) => s.project.media);
+  const offCount = useStore((s) => Object.keys(s.offline).length);
   const folders = useStore((s) => s.project.folders);
   const binFolder = useStore((s) => s.binFolder);
   const [editFolder, setEditFolder] = useState<string | null>(null);
@@ -305,9 +319,15 @@ export function MediaBin() {
 
   return (
     <aside className="panel bin">
+      <BinMenu />
       <div className="panel-head">
         <span>Media</span>
         <span className="head-actions">
+          {offCount > 0 && (
+            <button className="ghost small off-count" onClick={() => findMedia(Object.keys(getState().offline))} title="Some files are not where they were (moved, renamed or the drive is unplugged). Click to find them.">
+              {offCount} offline
+            </button>
+          )}
           {binSel.length > 0 && (
             <button className="ghost icon small" onClick={() => deleteMedia(getState().binSel)} title={`Remove ${binSel.length} from project (⌫)`}><Icon name="trash" /></button>
           )}
@@ -360,5 +380,33 @@ export function MediaBin() {
         )}
       </div>
     </aside>
+  );
+}
+
+/** Right-click menu on media in the panel: find offline files (the whole selection at once), or show them in Finder. */
+type BinMenuAt = { x: number; y: number };
+let openBinMenu: (at: BinMenuAt) => void = () => {};
+function BinMenu() {
+  const [at, setAt] = useState<BinMenuAt | null>(null);
+  openBinMenu = setAt;
+  const sel = useStore((s) => s.binSel);
+  const offline = useStore((s) => s.offline);
+  const media = useStore((s) => s.project.media);
+  if (!at) return null;
+  const off = sel.filter((id) => offline[id]);
+  const first = media.find((m) => m.id === sel[0]);
+  const close = () => setAt(null);
+  const n = off.length;
+  return (
+    <>
+      <div className="pop-shield" onPointerDown={close} onContextMenu={(e) => { e.preventDefault(); close(); }} />
+      <div className="pop-menu fake-menu bin-menu" style={{ left: Math.min(at.x, window.innerWidth - 200), top: Math.min(at.y, window.innerHeight - 130) }}>
+        {n > 0 && <div className="bm-head">{n === 1 ? 'Media offline' : `${n} files offline`}</div>}
+        {n > 0 && <button onClick={() => { close(); findMedia(off); }}><Icon name="folderopen" size={13} /> Find media…</button>}
+        {n > 0 && <button onClick={() => { close(); findMediaInFolder(off); }}><Icon name="folder" size={13} /> Search folders…</button>}
+        {first && !offline[first.id] && <button onClick={() => { close(); api.reveal(first.path); }}><Icon name="folderopen" size={13} /> Show in Finder</button>}
+        <button onClick={() => { close(); deleteMedia(getState().binSel); }}><Icon name="trash" size={12} /> Remove from project</button>
+      </div>
+    </>
   );
 }

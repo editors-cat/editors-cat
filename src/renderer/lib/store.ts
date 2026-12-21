@@ -66,6 +66,8 @@ export interface State {
   xfSel?: CutPair | null;
   /** more dissolves picked with ⌘ (edited together with xfSel) */
   xfMore?: CutPair[];
+  /** media whose original file is not on disk right now (moved, renamed, drive unplugged): id → true */
+  offline: Record<string, true>;
 }
 
 export const emptyProject = (): Project => ({
@@ -104,6 +106,7 @@ let state: State = {
   settingsOpen: false,
   startOpen: localStorage.getItem('startScreen') !== 'off',
   binFolder: null,
+  offline: {},
 };
 
 const listeners = new Set<() => void>();

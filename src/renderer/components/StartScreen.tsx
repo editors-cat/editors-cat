@@ -260,7 +260,19 @@ function StartCorner() {
     <aside className="start-corner">
       <div className="sc-love">Made with <span className="sc-heart">♥</span> by editors, for editors.</div>
       <div className="sc-links">
-        <a href={LINKS.donate} onClick={open(LINKS.donate)} title="Feeds the cat. The cat feeds the code.">Donate</a>
+        <span className="sc-give">
+          <a href={LINKS.donate} onClick={open(LINKS.donate)}>Donate</a>
+          <span className="sc-give-card" role="tooltip">
+            <img src="assets/cat-at-work.gif" width={240} height={122} alt="" draggable={false} />
+            <b>The cat works on Editor's Cat around the clock.</b>
+            <span>Your support pays for Apple certification, a signed Windows build and the features editors vote for. Same app either way.</span>
+            <span className="sc-give-pick">
+              <a href={LINKS.donate} onClick={open(LINKS.donate)}>€3 once</a>
+              <span className="sc-sep">·</span>
+              <a href={LINKS.donateMonthly} onClick={open(LINKS.donateMonthly)}>Monthly supporter</a>
+            </span>
+          </span>
+        </span>
         <span className="sc-sep">·</span>
         <a href={LINKS.community} onClick={open(LINKS.community)} title="Ideas, questions and cat pictures">GitHub community</a>
         <span className="sc-sep">·</span>

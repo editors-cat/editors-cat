@@ -4,7 +4,8 @@ import { engine } from '../lib/engine';
 import { markedRange } from '../lib/actions';
 import { AAF_HANDLES, aafJob, losslessEligible, prepareAafJob, prepareJob } from '../lib/exporter';
 import { trackExport } from '../lib/tracker';
-import { api, getState, playhead, setState, useStore } from '../lib/store';
+import { api, getState, playhead, setState, toast, useStore } from '../lib/store';
+import { checkOffline, timelineOffline } from '../lib/offline';
 import { fmtTime, totalDuration } from '../lib/timeline';
 import { Icon } from './Icon';
 import { CatBubble, ExportCat, PixelCat } from './Cat';
@@ -196,6 +197,13 @@ export function ExportDialog() {
     if (!project.clips.length && !project.overlays.length && !project.audio.length && !project.vclips.length) return;
     const out = outPath;
     if (!out) return;
+    await checkOffline();
+    const off = timelineOffline();
+    if (off.length) {
+      setState({ exportOpen: false });
+      toast(`${off.length === 1 ? `“${off[0].name}” is` : `${off.length} files are`} offline. Find ${off.length === 1 ? 'it' : 'them'} first (right-click a red clip → Find media…), then export.`, 'error');
+      return;
+    }
     localStorage.setItem('exportDir', dirOf(out));
     localStorage.setItem('exportKind', kind);
     if (isVideo) localStorage.setItem('exportLoudness', loud);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../../shared/types';
 import { mediaUrl, useStore } from '../lib/store';
+import { findMedia } from '../lib/offline';
 import { shuttleLabel } from './Preview';
 import { armMediaDrag, justDragged } from '../lib/mdrag';
 import { clearPoster, closeSource, insertSource, setPosterFromSource, lastPos, setSrcMark, srcEl, srcFps, srcRange, srcStep, srcToggle } from '../lib/source';
@@ -43,6 +44,7 @@ export function SourceView({ id }: { id: string }) {
   const uses = useStore((s) => s.project); // every part of this file the timeline uses (blue)
   const spans = usedSpans(uses, id);
   const rate = useStore((s) => s.srcRate);
+  const off = useStore((s) => !!s.offline[id]);
   const vref = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [t, setT] = useState(0);
@@ -131,6 +133,13 @@ export function SourceView({ id }: { id: string }) {
         title="Drag onto the timeline to add the marked part · click to play/pause · right-click: use this frame as the thumbnail"
       >
         {rate !== 0 && <div className="shuttle-badge">{shuttleLabel(rate)}</div>}
+        {off && (
+          <div className="src-offline" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+            <b>Media offline</b>
+            <span title={m.path}>{m.path}</span>
+            <button className="ghost small" onClick={() => findMedia([id])}><Icon name="folderopen" size={13} /> Find media…</button>
+          </div>
+        )}
         <video
           ref={vref}
           src={mediaUrl(m.previewPath ?? m.path)}

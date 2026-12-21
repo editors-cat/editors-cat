@@ -1,3 +1,4 @@
+import { checkOffline } from './offline';
 import type { AudioItem, BlurItem, CutDis, GrainItem, LayerClip, MediaInfo, OverlayItem, Project, VideoClip, ProjectSettings, TextItem, TrackRequest, TrackResult } from '../../shared/types';
 import { pick, QUIPS } from './cat';
 import { noteRecent } from './recent';
@@ -385,8 +386,6 @@ export async function openProject(fromAutosave = false, file?: string): Promise<
     if (p.version !== 1) throw new Error('Unknown project version');
     engine.pause();
     const fresh = (await api.probe(p.media.map((m) => m.path), true)) as (MediaInfo | { error: string; path: string })[];
-    const missing = fresh.filter((m) => 'error' in m);
-    if (missing.length) toast(`${missing.length} media file(s) missing`, 'error');
     // refreshed media may get new ids (file changed); remap references
     const idMap = new Map<string, string>();
     p.media = p.media.map((m) => {
@@ -416,6 +415,9 @@ export async function openProject(fromAutosave = false, file?: string): Promise<
     resetHistory();
     engine.seek(0);
     if (path) noteRecent(path, loaded);
+    setState({ offline: {} });
+    const off = await checkOffline();
+    if (off) toast(`${off} media file${off === 1 ? ' is' : 's are'} offline. Right-click a red clip → Find media…`, 'error');
     return true;
   } catch (e: any) {
     toast(`Cannot open project: ${e.message}`, 'error');

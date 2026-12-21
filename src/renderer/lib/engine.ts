@@ -152,7 +152,7 @@ class Engine {
   /** Get or create the element for a clip/audio item. */
   private el(key: string, m: MediaInfo, kind: 'video' | 'audio'): Pooled | null {
     const srcPath = m.previewPath;
-    if (!srcPath) return null;
+    if (!srcPath || getState().offline[m.id]) return null; // offline: silent, the monitor shows the card
     const src = mediaUrl(srcPath);
     let p = this.pool.get(key);
     if (p && p.src !== src) {
@@ -234,6 +234,40 @@ class Engine {
       out.rms[ch] = Math.sqrt(sq / b.length);
     });
     return out;
+  }
+
+  /** Drop the players of these media (they went offline or came back), so they open their file afresh. */
+  forget(list: MediaInfo[]) {
+    const urls = new Set(list.flatMap((m) => [m.previewPath, m.scrubPath].filter((x): x is string => !!x).map(mediaUrl)));
+    for (const [key, p] of [...this.pool]) if (urls.has(p.src)) this.dispose(key);
+  }
+
+  /** Offline media in the picture: a quiet card with the file's name instead of the frame. */
+  private drawOffline(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, w: number, h: number) {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    ctx.fillStyle = '#16171a';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#ff6b6b55';
+    ctx.lineWidth = Math.max(1, h / 360);
+    ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    const u = Math.max(9, Math.min(w / 34, h / 20));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ff6b6b';
+    ctx.font = `600 ${Math.round(u)}px system-ui`;
+    ctx.letterSpacing = `${(u * 0.18).toFixed(1)}px`;
+    ctx.fillText('MEDIA OFFLINE', x + w / 2, y + h / 2 - u * 0.55);
+    ctx.letterSpacing = '0px';
+    if (h > u * 3) {
+      ctx.fillStyle = '#8b8e96';
+      ctx.font = `${Math.round(u * 0.72)}px system-ui`;
+      let t = name;
+      while (t.length > 4 && ctx.measureText(t).width > w * 0.86) t = t.slice(0, -2);
+      ctx.fillText(t === name ? t : t + '…', x + w / 2, y + h / 2 + u * 0.75);
+    }
+    ctx.restore();
   }
 
   private dispose(key: string) {
@@ -558,7 +592,7 @@ class Engine {
       ...layersAt(p, t).map((v) => [v.id, this.media(p, v.mediaId)] as [string, MediaInfo | undefined]),
     ];
     for (const [key, m] of keys) {
-      if (!m || m.kind !== 'video' || !m.previewPath || m.proxyState === 'building') continue;
+      if (!m || m.kind !== 'video' || !m.previewPath || m.proxyState === 'building' || getState().offline[m.id]) continue;
       const useScrub = (this.scrubbing || this.reverse) && m.scrubPath && this.seeks;
       const k = useScrub ? key + '#s' : key;
       const pe = this.pool.get(k);
@@ -880,6 +914,7 @@ class Engine {
       for (const o of layer) {
         if (!active(o) || o.type !== 'image') continue;
         const m = this.media(p, o.mediaId);
+        if (m && getState().offline[m.id]) continue; // a missing graphic just isn't there; the timeline shows why
         const bmp = m && getBitmap(m);
         if (bmp) drawImageItem(ctx, o, bmp, W, H, gain(o));
       }
@@ -894,6 +929,10 @@ class Engine {
   private drawLayer(ctx: CanvasRenderingContext2D, p: Project, v: LayerClip, t: number, W: number, H: number) {
     const m = this.media(p, v.mediaId);
     if (!m) return;
+    if (getState().offline[m.id]) {
+      const b = layerBox(v, m, W, H);
+      return this.drawOffline(ctx, m.name, b.x, b.y, b.w, b.h);
+    }
     let src: CanvasImageSource | null = null;
     if (m.kind === 'image') src = getBitmap(m) ?? null;
     else if (m.kind === 'video') {
@@ -977,6 +1016,13 @@ class Engine {
   private drawClip(ctx: CanvasRenderingContext2D, p: Project, clip: VideoClip, local: number, W: number, H: number, mix = 1) {
     const m = this.media(p, clip.mediaId);
     if (!m) return;
+    if (getState().offline[m.id]) {
+      ctx.save();
+      ctx.globalAlpha = mix;
+      this.drawOffline(ctx, m.name, 0, 0, W, H);
+      ctx.restore();
+      return;
+    }
     let src: CanvasImageSource | null = null;
     let sw = m.width;
     let sh = m.height;

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
+import { readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { ExportJob, MediaInfo, TrackRequest } from '../shared/types';
@@ -290,6 +291,66 @@ function setupIpc() {
     postProcessMedia({ ...m, proxyState: 'building', thumbs: undefined } as MediaInfo, true).finally(() => proxyBusy.delete(m.id));
   });
   ipcMain.handle('fs:exists', (_e, paths: string[]) => paths.map((p) => typeof p === 'string' && existsSync(p)));
+
+  // ---- offline media: find a moved file by hand, or look for many by name ----
+  ipcMain.handle('media:locate', async (_e, name: string, dir?: string) => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: `Find “${name}”`,
+      message: `Where is “${name}” now? The other offline files are then looked for next to it.`,
+      buttonLabel: 'Use this file',
+      defaultPath: dir && existsSync(dir) ? dir : undefined,
+      properties: ['openFile'],
+    });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
+  ipcMain.handle('media:pick-folders', async (_e, title: string) => {
+    const r = await dialog.showOpenDialog(win!, {
+      title,
+      message: `${title} Pick one or more folders (⌘-click); everything inside them is searched.`,
+      buttonLabel: 'Search here',
+      properties: ['openDirectory', 'multiSelections'],
+    });
+    return r.canceled ? [] : r.filePaths;
+  });
+  /** Files with one of these names (any case) under the roots, `depth` folders deep: name (lower case) → paths. */
+  ipcMain.handle('media:search', async (_e, roots: string[], names: string[], depth: number) => {
+    const want = new Set(names.map((n) => n.toLowerCase()));
+    const out: Record<string, string[]> = {};
+    const seen = new Set<string>();
+    let budget = 400000; // entries read in all: a huge drive must not search forever
+    const skip = /^(\.|node_modules$|Library$|System$|\$RECYCLE\.BIN$)|\.(app|photoslibrary|fcpbundle|lrlibrary)$/i;
+    const walk = async (dir: string, d: number): Promise<void> => {
+      if (budget <= 0 || seen.has(dir)) return;
+      seen.add(dir);
+      let list: import('node:fs').Dirent[];
+      try {
+        list = await readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      budget -= list.length;
+      for (const f of list) if (f.isFile() && want.has(f.name.toLowerCase())) (out[f.name.toLowerCase()] ??= []).push(path.join(dir, f.name));
+      if (d <= 0) return;
+      for (const f of list) if (f.isDirectory() && !skip.test(f.name)) await walk(path.join(dir, f.name), d - 1);
+    };
+    // a folder inside another picked folder is searched once
+    const rs = [...new Set(roots.filter((r) => typeof r === 'string' && existsSync(r)).map((r) => path.resolve(r)))];
+    for (const r of rs) await walk(r, Math.max(0, Math.min(10, depth)));
+    return { found: out, complete: budget > 0 };
+  });
+  /** Just what a file is (no thumbnails, no proxy): tells apart files with the same name. */
+  ipcMain.handle('media:peek', async (_e, paths: string[]) => {
+    const out: ({ kind: string; duration: number; width: number; height: number } | null)[] = [];
+    for (const p of paths.slice(0, 300)) {
+      try {
+        const m = await probe(p);
+        out.push({ kind: m.kind, duration: m.duration, width: m.width, height: m.height });
+      } catch {
+        out.push(null);
+      }
+    }
+    return out;
+  });
 
   ipcMain.handle('export:caps', () => encoderCaps());
 
